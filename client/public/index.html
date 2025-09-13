@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Realtime Orders Dashboard</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        padding: 20px;
+        background: #f4f4f4;
+      }
+      h1 {
+        text-align: center;
+      }
+      #controls {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+      button {
+        padding: 10px 15px;
+        font-size: 14px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+      button.create {
+        background: #4caf50;
+        color: white;
+      }
+      button.update {
+        background: #2196f3;
+        color: white;
+      }
+      button.delete {
+        background: #f44336;
+        color: white;
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+      }
+      li {
+        background: white;
+        padding: 10px;
+        margin-bottom: 8px;
+        border-radius: 5px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>📦 Orders Dashboard</h1>
+
+    <div id="controls">
+      <button class="create" onclick="createOrder()">Create Order</button>
+      <button class="update" onclick="updateOrder()">Update Order</button>
+      <button class="delete" onclick="deleteOrder()">Delete Order</button>
+    </div>
+
+    <ul id="orders"></ul>
+
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+      const socket = io("http://localhost:3000");
+      const API_URL = "http://localhost:3000/orders";
+
+      function formatDate(value) {
+        if (!value) return "N/A";
+        const date = new Date(value);
+        return isNaN(date.getTime()) ? "N/A" : date.toLocaleString();
+      }
+
+      async function loadOrders() {
+        const res = await fetch(API_URL);
+        const orders = await res.json();
+        renderOrders(orders);
+      }
+
+      function renderOrders(orders) {
+        const list = document.getElementById("orders");
+        list.innerHTML = "";
+        orders.forEach((order) => {
+          const item = document.createElement("li");
+          item.innerHTML = `
+      <b>ID:</b> ${order._id} <br>
+      <b>Customer:</b> ${order.customer_name} <br>
+      <b>Product:</b> ${order.product_name} <br>
+      <b>Status:</b> ${order.status} <br>
+      <b>Created At:</b> ${formatDate(order.createdAt)} <br>
+      <b>Updated At:</b> ${formatDate(order.updatedAt)}
+    `;
+          list.appendChild(item);
+        });
+      }
+
+      function formatDate(value) {
+        if (!value) return "N/A";
+        const date = new Date(value);
+        return isNaN(date.getTime()) ? "N/A" : date.toLocaleString();
+      }
+
+      socket.on("connect", () => {
+        console.log(" Connected to server");
+      });
+
+      socket.on("orders:change", (data) => {
+        console.log(" Orders updated:", data);
+        loadOrders();
+      });
+
+      function isValidObjectId(id) {
+        return /^[a-f\d]{24}$/i.test(id);
+      }
+
+      function isValidName(name) {
+        return /^[A-Za-z\s]+$/.test(name);
+      }
+
+      async function createOrder() {
+        const customer = prompt("Enter customer name:")?.trim();
+
+        if (!customer || customer.length < 3 || !isValidName(customer)) {
+          alert(" Customer name must be at least 3 characters.");
+          return;
+        }
+
+        const product = prompt("Enter product name:")?.trim();
+
+        if (!product || !isValidName(product) || product.length < 2) {
+          alert(" Product name is required.");
+          return;
+        }
+
+        await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customer_name: customer,
+            product_name: product,
+          }),
+        });
+      }
+
+      async function updateOrder() {
+        const id = prompt("Enter Order ID to update:")?.trim();
+        if (!id || !isValidObjectId(id) || id.length !== 24) {
+          alert(" Invalid Order ID.");
+          return;
+        }
+        const status = prompt("Enter new status (pending/shipped/delivered):")
+          ?.trim()
+          .toLowerCase();
+
+        if (!["pending", "shipped", "delivered"].includes(status)) {
+          alert(" Status must be pending/shipped/delivered.");
+          return;
+        }
+
+        await fetch(`${API_URL}/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+      }
+
+      async function deleteOrder() {
+        const id = prompt("Enter Order ID to delete:")?.trim();
+        if (!id || !isValidObjectId(id)) {
+          alert(" Invalid Order ID.");
+          return;
+        }
+
+        await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+      }
+
+      loadOrders();
+    </script>
+  </body>
+</html>
